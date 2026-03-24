@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horas STS - Almacenamiento Local</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --secondary: #10b981;
+            --danger: #f43f5e;
+            --bg: #0f172a;
+        }
+        body {
+            background-color: var(--bg);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            color: #f1f5f9;
+        }
+        .card {
+            background: #1e293b;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #334155;
+            transition: all 0.3s ease;
+        }
+        .input-field {
+            width: 100%;
+            padding: 0.75rem;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 0.5rem;
+            margin-top: 0.25rem;
+            font-size: 1rem;
+            color: white;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+        input::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            padding: 0.875rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-ghost { background: transparent; color: #94a3b8; border: 1px solid #334155; }
+
+        #toast-container {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            width: 90%;
+            max-width: 400px;
+        }
+        .toast {
+            background: #334155;
+            color: white;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            margin-top: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            animation: slideUp 0.3s ease-out;
+            border-left: 4px solid var(--primary);
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .history-mode { border-color: #eab308 !important; background: #1a1a0a !important; }
+
+        #rate-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        #rate-modal.active { display: flex; }
+    </style>
+</head>
+<body class="p-4 pb-12">
+
+<div class="max-w-md mx-auto space-y-6">
+    <header class="flex justify-between items-center py-2">
+        <div>
+            <h1 class="text-2xl font-bold text-white tracking-tight">Horas STS</h1>
+            <p class="text-[10px] text-emerald-500 font-mono mt-1 uppercase tracking-widest">● Almacenamiento Local (Teléfono)</p>
+        </div>
+        <div class="h-3 w-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]"></div>
+    </header>
+
+    <!-- Configuración de Fechas -->
+    <section id="card-config" class="card p-5">
+        <h2 id="config-title" class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Configuración de Quincena</h2>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Desde</label>
+                <input type="date" id="q-inicio" class="input-field py-2 text-sm">
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Hasta</label>
+                <input type="date" id="q-fin" class="input-field py-2 text-sm">
+            </div>
+        </div>
+    </section>
+
+    <!-- Resumen de Totales -->
+    <section id="card-stats" class="card p-5 relative overflow-hidden bg-slate-900 border-blue-500/30">
+        <div class="text-center mb-6">
+            <p id="label-hours-main" class="text-[10px] text-slate-500 uppercase font-bold tracking-widest mb-1">Horas Totales Acumuladas</p>
+            <span class="text-6xl font-black text-white" id="stat-hours-total-main">0.0</span>
+            <span class="text-sm text-slate-500 font-bold ml-1 uppercase">hrs</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center items-start">
+            <div class="border-r border-slate-800">
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Pago Total</p>
+                <div class="flex flex-col items-center">
+                    <span class="text-xl font-black text-blue-400" id="stat-total-money">$0.00</span>
+                    <span class="text-[8px] text-slate-600 font-bold uppercase">Bruto</span>
+                </div>
+            </div>
+            <div class="border-r border-slate-800">
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Base 80</p>
+                <div class="flex flex-col items-center">
+                    <span class="text-xl font-black text-slate-200" id="stat-base-hours">0.0</span>
+                    <span class="text-[9px] text-emerald-500 font-black" id="stat-base-pay-calc">$0.00</span>
+                </div>
+            </div>
+            <div>
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Overtime</p>
+                <div class="flex flex-col items-center">
+                    <span class="text-xl font-black text-amber-400" id="stat-ov">0.0</span>
+                    <span class="text-[9px] text-amber-500 font-black" id="stat-ov-pay-calc">$0.00</span>
+                </div>
+            </div>
+            <div class="col-span-3 border-t border-slate-800 mt-4 pt-4 flex justify-between items-center">
+                <div>
+                    <p class="text-[10px] text-slate-500 uppercase font-bold mb-1">Cash Extra</p>
+                    <span class="text-2xl font-black text-emerald-400" id="stat-cash">$0.00</span>
+                </div>
+                <div id="rate-trigger" class="text-right cursor-pointer hover:bg-slate-800 p-2 rounded transition-colors">
+                    <p class="text-[8px] text-slate-400 uppercase font-bold">Tarifa (Editar)</p>
+                    <p class="text-[9px] text-slate-200 font-bold" id="stat-rate-display">$17.94 / hr</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Formulario -->
+    <section id="card-form" class="card p-5">
+        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Añadir Nueva Jornada</h2>
+        <div class="space-y-4">
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Fecha</label>
+                <input type="date" id="f-fecha" class="input-field">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Entrada</label>
+                    <input type="time" id="f-entrada" class="input-field">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase">Salida</label>
+                    <input type="time" id="f-salida" class="input-field">
+                </div>
+            </div>
+            <div class="flex items-center gap-3 py-2">
+                <input type="checkbox" id="f-lunch" checked class="w-5 h-5 accent-blue-600">
+                <label for="f-lunch" class="text-sm font-medium text-slate-300">Descontar 1h Almuerzo</label>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-slate-400 uppercase">Propinas / Cash ($)</label>
+                <input type="number" id="f-cash" placeholder="0.00" step="0.01" class="input-field">
+            </div>
+            <button onclick="handleAddEntry()" class="btn btn-secondary shadow-lg">
+                <span>Guardar en Teléfono</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- Listado -->
+    <section class="card p-5">
+        <div class="flex justify-between items-center mb-4">
+            <h2 id="list-title" class="text-xs font-bold text-slate-400 uppercase tracking-widest">Detalle de Días</h2>
+            <span id="entry-count" class="text-[10px] font-bold bg-slate-800 px-2 py-1 rounded text-slate-400">0 registros</span>
+        </div>
+        <div id="lista-detalle" class="divide-y divide-slate-800">
+            <div class="py-10 text-center text-slate-500 text-sm italic">No hay registros guardados.</div>
+        </div>
+    </section>
+
+    <!-- Historial y Archivo -->
+    <section class="card p-5">
+        <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Archivo Histórico</h2>
+        <select id="historial-selector" onchange="handleLoadHistory()" class="input-field mb-4 text-sm">
+            <option value="actual">Quincena Actual (Activa)</option>
+        </select>
+        <button onclick="handleArchiveFortnight()" class="btn btn-primary py-4 mb-4">
+            Archivar en Memoria Local
+        </button>
+        <div class="flex justify-center border-t border-slate-800 pt-4">
+            <button onclick="handleDeleteAll()" class="text-[10px] text-slate-500 uppercase font-bold hover:text-red-400">Borrar Todo el Teléfono</button>
+        </div>
+    </section>
+</div>
+
+<!-- Modal Tarifa -->
+<div id="rate-modal">
+    <div class="card p-6 w-full max-w-xs space-y-4">
+        <h3 class="text-sm font-bold text-white uppercase tracking-widest text-center">Actualizar Tarifa</h3>
+        <div>
+            <label class="text-[10px] font-bold text-slate-500 uppercase">Tarifa Base ($)</label>
+            <input type="number" id="new-rate-input" step="0.01" class="input-field">
+        </div>
+        <div class="flex gap-2">
+            <button onclick="closeRateModal()" class="btn btn-ghost text-xs flex-1">Cancelar</button>
+            <button onclick="handleSaveRate()" class="btn btn-primary text-xs flex-1">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+    // --- LÓGICA DE ALMACENAMIENTO LOCAL (DISPOSITIVO) ---
+    
+    let hourlyRate = 17.94;
+    let currentEntries = [];
+    let historyEntries = [];
+    let isViewingHistory = false;
+
+    // Cargar datos al iniciar
+    window.onload = () => {
+        loadDataFromPhone();
+        renderList(currentEntries);
+        updateHistorySelector();
+        updateRateDisplay();
+        document.getElementById('f-fecha').valueAsDate = new Date();
+    };
+
+    function loadDataFromPhone() {
+        const savedRate = localStorage.getItem('sts_rate');
+        if (savedRate) hourlyRate = parseFloat(savedRate);
+
+        const savedEntries = localStorage.getItem('sts_entries');
+        if (savedEntries) currentEntries = JSON.parse(savedEntries);
+
+        const savedHistory = localStorage.getItem('sts_history');
+        if (savedHistory) historyEntries = JSON.parse(savedHistory);
+    }
+
+    function saveDataToPhone() {
+        localStorage.setItem('sts_rate', hourlyRate);
+        localStorage.setItem('sts_entries', JSON.stringify(currentEntries));
+        localStorage.setItem('sts_history', JSON.stringify(historyEntries));
+    }
+
+    // --- Acciones ---
+
+    window.handleAddEntry = () => {
+        if (isViewingHistory) return showToast("Cambia a Quincena Actual para editar");
+        
+        const fecha = document.getElementById('f-fecha').value;
+        const entrada = document.getElementById('f-entrada').value;
+        const salida = document.getElementById('f-salida').value;
+        const lunch = document.getElementById('f-lunch').checked;
+        const cash = parseFloat(document.getElementById('f-cash').value) || 0;
+
+        if (!fecha || !entrada || !salida) return showToast("Faltan datos");
+
+        const h1 = new Date(`2000-01-01T${entrada}`);
+        const h2 = new Date(`2000-01-01T${salida}`);
+        let diff = (h2 - h1) / (1000 * 60 * 60);
+        if (diff < 0) diff += 24;
+        if (lunch) diff = Math.max(0, diff - 1);
+
+        const newEntry = {
+            id: Date.now().toString(),
+            fecha, entrada, salida,
+            horas: parseFloat(diff.toFixed(2)),
+            cash,
+            timestamp: Date.now()
+        };
+
+        currentEntries.push(newEntry);
+        saveDataToPhone();
+        renderList(currentEntries);
+        
+        document.getElementById('f-entrada').value = '';
+        document.getElementById('f-salida').value = '';
+        document.getElementById('f-cash').value = '';
+        showToast("Guardado localmente");
+    };
+
+    window.handleDeleteEntry = (id) => {
+        if (isViewingHistory) return;
+        currentEntries = currentEntries.filter(e => e.id !== id);
+        saveDataToPhone();
+        renderList(currentEntries);
+        showToast("Eliminado del teléfono");
+    };
+
+    window.handleArchiveFortnight = () => {
+        if (currentEntries.length === 0) return showToast("Nada que archivar");
+        const inicio = document.getElementById('q-inicio').value;
+        const fin = document.getElementById('q-fin').value;
+        if (!inicio || !fin) return showToast("Define el periodo");
+
+        const newArchive = {
+            id: Date.now().toString(),
+            periodo: `${formatDateString(inicio)} - ${formatDateString(fin)}`,
+            rawInicio: inicio, rawFin: fin,
+            datos: [...currentEntries],
+            savedRate: hourlyRate,
+            timestamp: Date.now()
+        };
+
+        historyEntries.unshift(newArchive);
+        currentEntries = [];
+        
+        saveDataToPhone();
+        updateHistorySelector();
+        renderList(currentEntries);
+        showToast("Quincena movida al historial");
+    };
+
+    window.handleLoadHistory = () => {
+        const val = document.getElementById('historial-selector').value;
+        const cardForm = document.getElementById('card-form');
+        const cardConfig = document.getElementById('card-config');
+
+        if (val === "actual") {
+            isViewingHistory = false;
+            cardForm.classList.remove('hidden');
+            cardConfig.classList.remove('history-mode');
+            renderList(currentEntries);
+        } else {
+            isViewingHistory = true;
+            const archive = historyEntries.find(h => h.id === val);
+            if (archive) {
+                cardForm.classList.add('hidden');
+                cardConfig.classList.add('history-mode');
+                document.getElementById('q-inicio').value = archive.rawInicio;
+                document.getElementById('q-fin').value = archive.rawFin;
+                renderList(archive.datos, true, archive.savedRate);
+            }
+        }
+    };
+
+    window.handleSaveRate = () => {
+        const val = parseFloat(document.getElementById('new-rate-input').value);
+        if (!val || val <= 0) return;
+        hourlyRate = val;
+        saveDataToPhone();
+        updateRateDisplay();
+        if (!isViewingHistory) renderList(currentEntries);
+        closeRateModal();
+        showToast("Tarifa guardada");
+    };
+
+    window.handleDeleteAll = () => {
+        if (confirm("¿BORRAR TODO? Esto eliminará todos los registros del teléfono permanentemente.")) {
+            localStorage.clear();
+            location.reload();
+        }
+    };
+
+    // --- Renderizado y UI ---
+
+    function renderList(data, isArchived = false, rate = hourlyRate) {
+        const listEl = document.getElementById('lista-detalle');
+        const countEl = document.getElementById('entry-count');
+        
+        const statH = document.getElementById('stat-hours-total-main');
+        const statM = document.getElementById('stat-total-money');
+        const statB = document.getElementById('stat-base-hours');
+        const statBP = document.getElementById('stat-base-pay-calc');
+        const statO = document.getElementById('stat-ov');
+        const statOP = document.getElementById('stat-ov-pay-calc');
+        const statC = document.getElementById('stat-cash');
+
+        if (!data || data.length === 0) {
+            listEl.innerHTML = `<div class="py-10 text-center text-slate-600 text-sm italic">Sin registros guardados.</div>`;
+            statH.innerText = "0.0"; statM.innerText = "$0.00"; statB.innerText = "0.0"; 
+            statBP.innerText = "$0.00"; statO.innerText = "0.0"; statOP.innerText = "$0.00"; 
+            statC.innerText = "$0.00"; countEl.innerText = "0 registros";
+            return;
+        }
+
+        const sorted = [...data].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+        let totalH = 0; let totalC = 0;
+
+        listEl.innerHTML = sorted.map(item => {
+            totalH += item.horas;
+            totalC += item.cash;
+            return `
+                <div class="py-4 flex justify-between items-center">
+                    <div>
+                        <p class="font-bold text-slate-200 text-sm">${formatDateString(item.fecha)}</p>
+                        <p class="text-[10px] text-slate-500 uppercase font-bold">${item.entrada} - ${item.salida}</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="text-right">
+                            <p class="text-blue-400 font-black text-sm">${item.horas.toFixed(1)}h</p>
+                            ${item.cash > 0 ? `<p class="text-[10px] text-emerald-400 font-bold">+$${item.cash.toFixed(2)}</p>` : ''}
+                        </div>
+                        ${!isArchived ? `<button onclick="handleDeleteEntry('${item.id}')" class="text-red-500/50 p-2 text-xl">×</button>` : ''}
+                    </div>
+                </div>`;
+        }).join('');
+
+        const baseH = Math.min(totalH, 80);
+        const overH = Math.max(0, totalH - 80);
+        const payBase = baseH * rate;
+        const payOver = overH * rate * 1.5;
+        const totalPay = payBase + payOver;
+
+        statH.innerText = totalH.toFixed(1);
+        statM.innerText = `$${totalPay.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+        statB.innerText = baseH.toFixed(1);
+        statBP.innerText = `$${payBase.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+        statO.innerText = overH.toFixed(1);
+        statOP.innerText = `$${payOver.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+        statC.innerText = `$${totalC.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+        countEl.innerText = `${data.length} registros`;
+    }
+
+    function updateHistorySelector() {
+        const selector = document.getElementById('historial-selector');
+        selector.innerHTML = '<option value="actual">Quincena Actual (Activa)</option>';
+        historyEntries.forEach(h => {
+            const opt = document.createElement('option');
+            opt.value = h.id;
+            opt.textContent = h.periodo;
+            selector.appendChild(opt);
+        });
+    }
+
+    function updateRateDisplay() {
+        document.getElementById('stat-rate-display').innerText = `$${hourlyRate.toFixed(2)} / hr`;
+    }
+
+    function showToast(m) {
+        const t = document.createElement('div');
+        t.className = 'toast'; t.innerHTML = `<span class="text-xs font-bold uppercase tracking-wide">${m}</span>`;
+        document.getElementById('toast-container').appendChild(t);
+        setTimeout(() => t.remove(), 3000);
+    }
+
+    function formatDateString(s) { if (!s) return ""; const [y, m, d] = s.split('-'); return `${d}/${m}/${y.slice(2)}`; }
+    window.closeRateModal = () => document.getElementById('rate-modal').classList.remove('active');
+    document.getElementById('rate-trigger').onclick = () => {
+        document.getElementById('rate-modal').classList.add('active');
+        document.getElementById('new-rate-input').value = hourlyRate;
+    };
+</script>
+</body>
+</html>
